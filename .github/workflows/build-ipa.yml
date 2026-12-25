@@ -1,0 +1,53 @@
+name: Build iOS 16 IPA (Unsigned)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unzip iOS project
+        run: |
+          rm -rf ios_src
+          mkdir -p ios_src
+          unzip -o NasiRames_iOS16_GitHub.zip -d ios_src
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios_src
+        run: xcodegen generate
+
+      - name: Build Release (unsigned device binary)
+        working-directory: ios_src
+        run: |
+          xcodebuild \
+            -project NasiRames.xcodeproj \
+            -scheme NasiRames \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        working-directory: ios_src
+        run: |
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/NasiRames.app Payload/
+          zip -r ../NasiRames-iOS16-unsigned.ipa Payload
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NasiRames-iOS16-unsigned
+          path: NasiRames-iOS16-unsigned.ipa
